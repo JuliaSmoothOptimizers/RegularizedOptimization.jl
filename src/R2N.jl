@@ -409,10 +409,10 @@ function SolverCore.solve!(
     end
 
     prox_evals += solver.substats.iter
+    s .= solver.substats.solution
     if solver.substats.status == :unbounded
       ρk = -T(Inf)
     else
-    s .= solver.substats.solution
 
     if norm(s) > β * norm(s1)
       s .= s1
