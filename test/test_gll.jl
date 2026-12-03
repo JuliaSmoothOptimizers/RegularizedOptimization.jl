@@ -6,7 +6,7 @@
     solve!(solver, reg_nlp, stats; η1 = Inf, max_iter = 2, verbose = 0)
     @test stats.iter >= 1
     @test isfinite(solver.m_fh_hist[1])
-    @test all(==( -Inf), @view solver.m_fh_hist[2:end])
+    @test all(==(-Inf), @view solver.m_fh_hist[2:end])
   end
 
   # The first accepted value goes in the next slot, even after rejected steps.
@@ -19,7 +19,7 @@
       elseif stats.step_status == :accepted
         @test solver.m_fh_hist[1] == fx0[]
         @test isfinite(solver.m_fh_hist[2])
-        @test all(==( -Inf), @view solver.m_fh_hist[3:end])
+        @test all(==(-Inf), @view solver.m_fh_hist[3:end])
         stats.status = :user
       end
     end
