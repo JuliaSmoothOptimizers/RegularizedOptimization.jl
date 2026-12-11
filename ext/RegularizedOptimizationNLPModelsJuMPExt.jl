@@ -8,19 +8,28 @@ using RegularizedProblems: RegularizedNLPModel
 const MOI = NLPModelsJuMP.MOI
 const RO = RegularizedOptimization
 
+"""
+    RegularizedFormat()
+
+Build a `RegularizedNLPModel` from the minimization of `f + h` where `f` is
+smooth and `h(x) = λ * Σ |x[i]|`.
+"""
+struct RegularizedFormat <: NLPModelsJuMP.AbstractFormat end
+
 # Solvers of `f + h` for a smooth `f`, given as a `RegularizedNLPModel`.
-const _RegularizedSolver = Union{
-  Type{<:RO.R2Solver},
-  Type{<:RO.R2NSolver},
-  Type{<:RO.R2DHSolver},
-  Type{<:RO.TRSolver},
-  Type{<:RO.TRDHSolver},
-}
+function NLPModelsJuMP.model_format(
+  ::Union{
+    Type{<:RO.R2Solver},
+    Type{<:RO.R2NSolver},
+    Type{<:RO.R2DHSolver},
+    Type{<:RO.TRSolver},
+    Type{<:RO.TRDHSolver},
+  },
+)
+  return RegularizedFormat()
+end
 
-const _RegularizedSolverInstance =
-  Union{RO.R2Solver, RO.R2NSolver, RO.R2DHSolver, RO.TRSolver, RO.TRDHSolver}
-
-function NLPModelsJuMP.execution_stats(::_RegularizedSolverInstance, nlp)
+function NLPModelsJuMP.execution_stats(::RegularizedFormat, nlp)
   return RO.RegularizedExecutionStats(nlp)
 end
 
@@ -102,17 +111,14 @@ function _regularizer(regularizer, index_map, nlp)
   return NormL1(λ), selected
 end
 
-function NLPModelsJuMP.nlp_model(::_RegularizedSolver, src::MOI.ModelLike; kws...)
+function NLPModelsJuMP.nlp_model(
+  ::RegularizedFormat,
+  src::MOI.ModelLike,
+  dest::NLPModelsJuMP.ModelWithLin,
+  backend::NLPModelsJuMP.LinAD,
+)
   f, regularizer = _split_objective(src)
-  smooth = MOI.Utilities.UniversalFallback(MOI.Utilities.Model{Float64}())
-  smooth_map = MOI.copy_to(smooth, src)
-  f = MOI.Utilities.map_indices(smooth_map, f)
-  MOI.set(smooth, MOI.ObjectiveFunction{typeof(f)}(), f)
-  nlp, nlp_map = NLPModelsJuMP.nlp_model(smooth; kws...)
-  index_map = MOI.Utilities.IndexMap()
-  for vi in MOI.get(src, MOI.ListOfVariableIndices())
-    index_map[vi] = nlp_map[smooth_map[vi]]
-  end
+  nlp, index_map = NLPModelsJuMP.nlp_model(src, dest, backend; objective = f)
   h, selected = _regularizer(regularizer, index_map, nlp)
   return RegularizedNLPModel(nlp, h, selected), index_map
 end
