@@ -4,7 +4,7 @@ import RegularizedProblems
 
 function lasso(; bounds = false, subset = false)
   model = Model(NLPModelsJuMP.Optimizer)
-  set_attribute(model, "solver", R2Solver)
+  set_attribute(model, "solver", R2)
   set_silent(model)
   if bounds
     @variable(model, -5 <= x[1:2] <= 5, start = 1.0)
@@ -20,8 +20,8 @@ end
 
 @testset "JuMP: R2" begin
   model, x = lasso()
-  inner = unsafe_backend(model)
-  @test inner.nlp isa RegularizedProblems.RegularizedNLPModel
+  nlp, _ = NLPModelsJuMP.nlp_model(NLPModelsJuMP.model_format(R2), model)
+  @test nlp isa RegularizedProblems.RegularizedNLPModel
   @test termination_status(model) == MOI.LOCALLY_SOLVED
   # x₂: e^(t-2) - 1 + t + 3 sign(t) = 0 has no solution with t > 0, so t = 0
   @test value.(x) ≈ [0.5, 0.0] atol = 1e-4
@@ -39,7 +39,7 @@ end
 
 @testset "JuMP: no regularizer" begin
   model = Model(NLPModelsJuMP.Optimizer)
-  set_attribute(model, "solver", R2Solver)
+  set_attribute(model, "solver", R2)
   @variable(model, x)
   @objective(model, Min, x^2)
   @test_throws ErrorException optimize!(model)

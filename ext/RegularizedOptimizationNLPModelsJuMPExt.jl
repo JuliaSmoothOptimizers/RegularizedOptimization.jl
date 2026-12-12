@@ -18,19 +18,9 @@ struct RegularizedFormat <: NLPModelsJuMP.AbstractFormat end
 
 # Solvers of `f + h` for a smooth `f`, given as a `RegularizedNLPModel`.
 function NLPModelsJuMP.model_format(
-  ::Union{
-    Type{<:RO.R2Solver},
-    Type{<:RO.R2NSolver},
-    Type{<:RO.R2DHSolver},
-    Type{<:RO.TRSolver},
-    Type{<:RO.TRDHSolver},
-  },
+  ::Union{typeof(RO.R2), typeof(RO.R2N), typeof(RO.R2DH), typeof(RO.TR), typeof(RO.TRDH)},
 )
   return RegularizedFormat()
-end
-
-function NLPModelsJuMP.execution_stats(::RegularizedFormat, nlp)
-  return RO.RegularizedExecutionStats(nlp)
 end
 
 # The terms `λ * abs(x[i])` of `f` as `i => λ`, or `nothing` if `f` is not a
