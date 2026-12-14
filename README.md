@@ -29,6 +29,30 @@ To install the package, hit `]` from the Julia command line to enter the package
 pkg> add RegularizedOptimization
 ```
 
+## Use with JuMP
+
+To use RegularizedOptimization with [JuMP](https://jump.dev/), install JuMP and
+[NLPModelsJuMP](https://github.com/JuliaSmoothOptimizers/NLPModelsJuMP.jl) v0.16.
+This example uses `NLPModelsJuMP.Optimizer` with the `R2` solver to minimize an
+ℓ₁-regularized least-squares objective.
+
+```julia
+using JuMP, NLPModelsJuMP, RegularizedOptimization
+
+model = Model(NLPModelsJuMP.Optimizer)
+set_attribute(model, "solver", R2)
+set_silent(model)
+@variable(model, x[1:2])
+@objective(model, Min, (x[1] - 2)^2 + (x[2] + 1)^2 + 3 * sum(abs.(x)))
+optimize!(model)
+assert_is_solved_and_feasible(model)
+value.(x)  # approximately [0.5, 0.0]
+```
+
+`R2` accepts unconstrained and bound-constrained problems. Write the objective as
+a smooth function plus `λ * sum(abs.(x))` with a common nonnegative weight `λ`.
+With variable bounds, you can regularize just a subset of the variables.
+
 ## What is Implemented?
 
 Please refer to the documentation.
