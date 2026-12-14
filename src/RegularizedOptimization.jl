@@ -15,7 +15,7 @@ using LinearOperators,
   RegularizedProblems,
   ShiftedProximalOperators,
   SolverCore
-using Percival: AugLagModel, update_y!, update_μ!
+using Percival: AugLagModel, update_cx!, update_y!, update_μ!
 
 import SolverCore.reset!
 
