@@ -77,7 +77,9 @@ At each iteration, an iterate x is computed as an approximate solution of the su
 where y is an estimate of the Lagrange multiplier vector for the constraints lcon ≤ c(x) ≤ ucon, 
 μ is the penalty parameter and L(⋅;y,μ) is the augmented Lagrangian function defined by
 
-    L(x;y,μ) := f(x) - yᵀc(x) + ½ μ ‖c(x)‖².
+    L(x;y,μ) := f(x) - yᵀr(x) + ½ μ ‖r(x)‖²,
+
+where `r(x) = c(x) - b` for the equality constraints `c(x) = b`.
 
 For advanced usage, first define a solver "ALSolver" to preallocate the memory used in the algorithm, and then call `solve!`:
 
@@ -261,7 +263,15 @@ function SolverCore.solve!(
   set_constraint_multipliers!(stats, solver.y)
   subout = solver.sub_stats
 
-  fx, _ = objcons!(nlp, solver.x, solver.cx)
+  aug_model = solver.sub_problem.model
+  if nlp isa AbstractNLSModel
+    fx = obj(nlp, solver.x, aug_model.Fx)
+    cons!(nlp, solver.x, solver.cx)
+  else
+    fx, _ = objcons!(nlp, solver.x, solver.cx)
+  end
+  solver.cx .-= nlp.meta.lcon
+  aug_model.fx = fx
   hx = @views h(solver.x[selected])
   objx = fx + hx
   set_objective!(stats, objx)
@@ -273,6 +283,7 @@ function SolverCore.solve!(
   update_μ!(solver.sub_problem.model, mu)
 
   cviol = norm(solver.cx, Inf)
+  set_primal_residual!(stats, cviol)
   cviol_old = Inf
   iter = 0
   subiters = 0
@@ -308,6 +319,9 @@ function SolverCore.solve!(
       max_time = max_time - stats.elapsed_time,
       sub_kwargs...,
     )
+    # The last trial evaluated by the subsolver may have been rejected. Refresh the
+    # residual before copying the returned point into the augmented model's shared x.
+    update_cx!(aug_model, subout.solution)
     solver.x .= subout.solution
     solver.cx .= solver.sub_problem.model.cx
     subiters = subout.iter
