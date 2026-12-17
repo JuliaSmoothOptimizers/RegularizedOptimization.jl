@@ -74,10 +74,14 @@ At each iteration, an iterate x is computed as an approximate solution of the su
     minimize    L(x;y,μ) + h(x)
     subject to  lvar ≤ x ≤ uvar
 
-where y is an estimate of the Lagrange multiplier vector for the constraints lcon ≤ c(x) ≤ ucon, 
-μ is the penalty parameter and L(⋅;y,μ) is the augmented Lagrangian function defined by
+where r(x) is the equality constraint residual after introducing slack variables
+for inequalities, y is the multiplier estimate, and μ is the penalty parameter.
+The augmented Lagrangian is
 
-    L(x;y,μ) := f(x) - yᵀc(x) + ½ μ ‖c(x)‖².
+    L(x;y,μ) := f(x) + yᵀr(x) + ½ μ ‖r(x)‖².
+
+The initial guess `y` and the returned `stats.multipliers` use the NLPModels
+sign convention for the Lagrangian `f + yᵀc`.
 
 For advanced usage, first define a solver "ALSolver" to preallocate the memory used in the algorithm, and then call `solve!`:
 
@@ -269,7 +273,8 @@ function SolverCore.solve!(
   set_solver_specific!(stats, :nonsmooth_obj, hx)
 
   mu = init_penalty
-  solver.sub_problem.model.y .= solver.y
+  # Percival's AugLagModel uses f - yᵀc internally.
+  solver.sub_problem.model.y .= .-solver.y
   update_μ!(solver.sub_problem.model, mu)
 
   cviol = norm(solver.cx, Inf)
@@ -322,7 +327,7 @@ function SolverCore.solve!(
 
     # dual estimate
     update_y!(solver.sub_problem.model)
-    solver.y .= solver.sub_problem.model.y
+    solver.y .= .-solver.sub_problem.model.y
     set_constraint_multipliers!(stats, solver.y)
 
     # stationarity measure
